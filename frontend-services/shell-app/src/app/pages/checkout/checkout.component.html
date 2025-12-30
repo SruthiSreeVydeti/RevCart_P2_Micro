@@ -36,43 +36,65 @@
           
           <!-- Address Form -->
           <div *ngIf="savedAddresses.length === 0 || showAddressForm">
-            <form #addressForm="ngForm">
+            <form [formGroup]="addressForm">
             <div class="row">
               <div class="col-md-6 mb-3">
                 <label class="form-label">Full Name</label>
-                <input type="text" class="form-control" [(ngModel)]="address.fullName" name="fullName" required>
+                <input type="text" class="form-control" formControlName="fullName" [class.is-invalid]="fullName?.invalid && fullName?.touched">
+                <div *ngIf="fullName?.invalid && fullName?.touched" class="invalid-feedback">
+                  <small *ngIf="fullName?.errors?.['required']">Full name is required</small>
+                  <small *ngIf="fullName?.errors?.['minlength']">Name must be at least 2 characters</small>
+                </div>
               </div>
               <div class="col-md-6 mb-3">
                 <label class="form-label">Phone</label>
-                <input type="tel" class="form-control" [(ngModel)]="address.phone" name="phone" required>
+                <input type="tel" class="form-control" formControlName="phone" [class.is-invalid]="phone?.invalid && phone?.touched">
+                <div *ngIf="phone?.invalid && phone?.touched" class="invalid-feedback">
+                  <small *ngIf="phone?.errors?.['required']">Phone number is required</small>
+                  <small *ngIf="phone?.errors?.['pattern']">Please enter a valid 10-digit phone number</small>
+                </div>
               </div>
             </div>
             <div class="mb-3">
               <label class="form-label">Address Line 1</label>
-              <input type="text" class="form-control" [(ngModel)]="address.line1" name="line1" required>
+              <input type="text" class="form-control" formControlName="line1" [class.is-invalid]="line1?.invalid && line1?.touched">
+              <div *ngIf="line1?.invalid && line1?.touched" class="invalid-feedback">
+                <small *ngIf="line1?.errors?.['required']">Address is required</small>
+                <small *ngIf="line1?.errors?.['minlength']">Address must be at least 5 characters</small>
+              </div>
             </div>
             <div class="mb-3">
               <label class="form-label">Address Line 2 (Optional)</label>
-              <input type="text" class="form-control" [(ngModel)]="address.line2" name="line2">
+              <input type="text" class="form-control" formControlName="line2">
             </div>
             <div class="row">
               <div class="col-md-4 mb-3">
                 <label class="form-label">City</label>
-                <input type="text" class="form-control" [(ngModel)]="address.city" name="city" required>
+                <input type="text" class="form-control" formControlName="city" [class.is-invalid]="city?.invalid && city?.touched">
+                <div *ngIf="city?.invalid && city?.touched" class="invalid-feedback">
+                  <small *ngIf="city?.errors?.['required']">City is required</small>
+                </div>
               </div>
               <div class="col-md-4 mb-3">
                 <label class="form-label">State</label>
-                <input type="text" class="form-control" [(ngModel)]="address.state" name="state" required>
+                <input type="text" class="form-control" formControlName="state" [class.is-invalid]="state?.invalid && state?.touched">
+                <div *ngIf="state?.invalid && state?.touched" class="invalid-feedback">
+                  <small *ngIf="state?.errors?.['required']">State is required</small>
+                </div>
               </div>
               <div class="col-md-4 mb-3">
                 <label class="form-label">PIN Code</label>
-                <input type="text" class="form-control" [(ngModel)]="address.pincode" name="pincode" required>
+                <input type="text" class="form-control" formControlName="pincode" [class.is-invalid]="pincode?.invalid && pincode?.touched">
+                <div *ngIf="pincode?.invalid && pincode?.touched" class="invalid-feedback">
+                  <small *ngIf="pincode?.errors?.['required']">PIN code is required</small>
+                  <small *ngIf="pincode?.errors?.['pattern']">Please enter a valid 6-digit PIN code</small>
+                </div>
               </div>
             </div>
             
             <!-- Save Address Option -->
             <div *ngIf="showAddressForm || savedAddresses.length === 0" class="form-check mt-3">
-              <input class="form-check-input" type="checkbox" [(ngModel)]="saveThisAddress" name="saveAddress">
+              <input class="form-check-input" type="checkbox" formControlName="saveThisAddress">
               <label class="form-check-label">
                 Save this address for future orders
               </label>
@@ -87,9 +109,10 @@
           <h5 class="mb-0">Payment Method</h5>
         </div>
         <div class="card-body">
+          <form [formGroup]="paymentForm">
           <div class="payment-options">
             <div class="form-check mb-3 payment-option">
-              <input class="form-check-input" type="radio" name="paymentMethod" value="cod" [(ngModel)]="paymentMethod">
+              <input class="form-check-input" type="radio" formControlName="paymentMethod" value="cod">
               <label class="form-check-label">
                 <i class="bi bi-cash-coin me-2"></i>
                 Cash on Delivery
@@ -97,7 +120,7 @@
               </label>
             </div>
             <div class="form-check mb-3 payment-option">
-              <input class="form-check-input" type="radio" name="paymentMethod" value="upi" [(ngModel)]="paymentMethod">
+              <input class="form-check-input" type="radio" formControlName="paymentMethod" value="upi">
               <label class="form-check-label">
                 <i class="bi bi-phone me-2"></i>
                 UPI Payment
@@ -105,7 +128,7 @@
               </label>
             </div>
             <div class="form-check mb-3 payment-option">
-              <input class="form-check-input" type="radio" name="paymentMethod" value="card" [(ngModel)]="paymentMethod">
+              <input class="form-check-input" type="radio" formControlName="paymentMethod" value="card">
               <label class="form-check-label">
                 <i class="bi bi-credit-card me-2"></i>
                 Credit/Debit Card
@@ -114,36 +137,14 @@
             </div>
           </div>
           
-          <div *ngIf="paymentMethod === 'upi'" class="upi-details mt-4">
+          <div *ngIf="paymentForm.value.paymentMethod === 'upi'" class="upi-details mt-4">
             <div class="mb-3">
               <label class="form-label">UPI ID</label>
-              <input type="text" class="form-control" placeholder="yourname@upi" [(ngModel)]="upiId" name="upiId">
+              <input type="text" class="form-control" placeholder="yourname@upi" formControlName="upiId">
               <small class="text-muted d-block mt-1">Example: yourname&#64;paytm, yourname&#64;googlepay, yourname&#64;phonepe</small>
             </div>
           </div>
-          
-          <div *ngIf="paymentMethod === 'card'" class="card-details mt-4">
-            <div class="row">
-              <div class="col-md-6 mb-3">
-                <label class="form-label">Card Number</label>
-                <input type="text" class="form-control" placeholder="1234 5678 9012 3456" maxlength="19">
-              </div>
-              <div class="col-md-6 mb-3">
-                <label class="form-label">Cardholder Name</label>
-                <input type="text" class="form-control" placeholder="John Doe">
-              </div>
-            </div>
-            <div class="row">
-              <div class="col-md-6 mb-3">
-                <label class="form-label">Expiry Date</label>
-                <input type="text" class="form-control" placeholder="MM/YY" maxlength="5">
-              </div>
-              <div class="col-md-6 mb-3">
-                <label class="form-label">CVV</label>
-                <input type="text" class="form-control" placeholder="123" maxlength="3">
-              </div>
-            </div>
-          </div>
+          </form>
         </div>
       </div>
     </div>
@@ -165,11 +166,13 @@
           </div>
           
           <div class="coupon-section mb-3">
+            <form [formGroup]="couponForm">
             <div class="input-group">
-              <input type="text" class="form-control" placeholder="Try: SAVE10, WELCOME20, BIGDEAL" [(ngModel)]="couponCode" [disabled]="couponApplied">
-              <button class="btn btn-outline-secondary" type="button" (click)="applyCoupon()" *ngIf="!couponApplied" [disabled]="!couponCode.trim()">Apply</button>
+              <input type="text" class="form-control" placeholder="Try: SAVE10, WELCOME20, BIGDEAL" formControlName="couponCode" [disabled]="couponApplied">
+              <button class="btn btn-outline-secondary" type="button" (click)="applyCoupon()" *ngIf="!couponApplied" [disabled]="!couponForm.value.couponCode?.trim()">Apply</button>
               <button class="btn btn-outline-danger" type="button" (click)="removeCoupon()" *ngIf="couponApplied">Remove</button>
             </div>
+            </form>
             <small *ngIf="couponMessage" [ngClass]="{'text-success': couponApplied, 'text-danger': !couponApplied}" class="d-block mt-1">{{couponMessage}}</small>
           </div>
           
@@ -200,7 +203,7 @@
           </div>
           
           <div class="d-grid mt-4">
-            <button class="btn btn-success btn-lg" (click)="placeOrder()" [disabled]="isProcessing || !paymentMethod">
+            <button class="btn btn-success btn-lg" (click)="placeOrder()" [disabled]="isProcessing || !paymentForm.value.paymentMethod">
               <span *ngIf="isProcessing" class="spinner-border spinner-border-sm me-2"></span>
               {{isProcessing ? 'Processing...' : 'Place Order'}}
             </button>

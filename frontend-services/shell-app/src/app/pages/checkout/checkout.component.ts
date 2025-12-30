@@ -1,6 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { RouterLink, Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { CartService } from '../../services/cart.service';
@@ -12,28 +12,19 @@ import { AddressService, Address } from '../../services/address.service';
 @Component({
   selector: 'app-checkout',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink],
   templateUrl: './checkout.component.html',
   styleUrls: ['./checkout.component.scss']
 })
 export class CheckoutComponent implements OnInit {
-  address: Address = {
-    fullName: '',
-    phone: '',
-    line1: '',
-    line2: '',
-    city: '',
-    state: '',
-    pincode: ''
-  };
+  addressForm: FormGroup;
+  paymentForm: FormGroup;
+  couponForm: FormGroup;
   
   savedAddresses: Address[] = [];
   selectedAddressId: number | null = null;
   showAddressForm = false;
-  saveThisAddress = false;
   
-  paymentMethod = '';
-  upiId = '';
   orderItems: any[] = [];
   subtotal = 0;
   deliveryFee = 30;
@@ -41,19 +32,43 @@ export class CheckoutComponent implements OnInit {
   total = 0;
   isProcessing = false;
   order: any = null;
-  couponCode = '';
   couponDiscount = 0;
   couponApplied = false;
   couponMessage = '';
 
   constructor(
+    private fb: FormBuilder,
     private cartService: CartService,
     private orderService: OrderService,
     private paymentService: PaymentService,
     private couponService: CouponService,
     private addressService: AddressService,
     private router: Router
-  ) {}
+  ) {
+    this.addressForm = this.fb.group({
+      fullName: ['', [Validators.required, Validators.minLength(2)]],
+      phone: ['', [Validators.required, Validators.pattern(/^[0-9]{10}$/)]],
+      line1: ['', [Validators.required, Validators.minLength(5)]],
+      line2: [''],
+      city: ['', [Validators.required, Validators.minLength(2)]],
+      state: ['', [Validators.required, Validators.minLength(2)]],
+      pincode: ['', [Validators.required, Validators.pattern(/^[0-9]{6}$/)]],
+      saveThisAddress: [false]
+    });
+
+    this.paymentForm = this.fb.group({
+      paymentMethod: ['', [Validators.required]],
+      upiId: [''],
+      cardNumber: [''],
+      cardholderName: [''],
+      expiryDate: [''],
+      cvv: ['']
+    });
+
+    this.couponForm = this.fb.group({
+      couponCode: ['']
+    });
+  }
 
   ngOnInit() {
     this.cartService.cartItems$.subscribe(items => {
@@ -79,16 +94,14 @@ export class CheckoutComponent implements OnInit {
   }
 
   applyCoupon() {
-    if (!this.couponCode.trim()) {
+    const couponCode = this.couponForm.value.couponCode?.trim();
+    if (!couponCode) {
       this.couponMessage = 'Please enter a coupon code';
       return;
     }
 
-    console.log('Applying coupon:', this.couponCode, 'Amount:', this.subtotal);
-    
-    this.couponService.validateCoupon(this.couponCode, this.subtotal).subscribe({
+    this.couponService.validateCoupon(couponCode, this.subtotal).subscribe({
       next: (response) => {
-        console.log('Coupon response:', response);
         if (response.valid) {
           this.couponDiscount = response.discount;
           this.couponApplied = true;
@@ -101,7 +114,6 @@ export class CheckoutComponent implements OnInit {
         }
       },
       error: (error) => {
-        console.error('Coupon error:', error);
         this.couponMessage = error.error?.message || 'Error validating coupon';
         this.couponApplied = false;
         this.couponDiscount = 0;
@@ -110,7 +122,7 @@ export class CheckoutComponent implements OnInit {
   }
 
   removeCoupon() {
-    this.couponCode = '';
+    this.couponForm.reset();
     this.couponDiscount = 0;
     this.couponApplied = false;
     this.couponMessage = '';
@@ -121,31 +133,23 @@ export class CheckoutComponent implements OnInit {
     this.selectedAddressId = addressId;
     const selected = this.savedAddresses.find(addr => addr.id === addressId);
     if (selected) {
-      this.address = { ...selected };
+      this.addressForm.patchValue(selected);
       this.showAddressForm = false;
     }
   }
   
   useNewAddress() {
     this.selectedAddressId = null;
-    this.address = {
-      fullName: '',
-      phone: '',
-      line1: '',
-      line2: '',
-      city: '',
-      state: '',
-      pincode: ''
-    };
+    this.addressForm.reset();
     this.showAddressForm = true;
   }
   
   saveAddress() {
-    if (this.saveThisAddress && this.address.fullName && this.address.phone && this.address.line1) {
-      this.addressService.saveAddress(this.address).subscribe({
+    const formValue = this.addressForm.value;
+    if (formValue.saveThisAddress && this.addressForm.valid) {
+      this.addressService.saveAddress(formValue).subscribe({
         next: () => {
           this.addressService.loadAddresses();
-          this.saveThisAddress = false;
         },
         error: (error) => console.error('Error saving address:', error)
       });
@@ -153,17 +157,18 @@ export class CheckoutComponent implements OnInit {
   }
 
   placeOrder() {
-    if (!this.paymentMethod || this.paymentMethod.trim() === '') {
+    if (!this.paymentForm.value.paymentMethod) {
       alert('Please select a payment method');
       return;
     }
 
-    if (!this.address.fullName || !this.address.phone || !this.address.line1) {
+    if (!this.addressForm.valid) {
       alert('Please fill in all required address fields');
+      this.markFormGroupTouched(this.addressForm);
       return;
     }
 
-    if (this.paymentMethod === 'upi' && !this.upiId) {
+    if (this.paymentForm.value.paymentMethod === 'upi' && !this.paymentForm.value.upiId) {
       alert('Please enter your UPI ID');
       return;
     }
@@ -173,44 +178,39 @@ export class CheckoutComponent implements OnInit {
       return;
     }
 
-    console.log('Starting order placement...');
-    console.log('Order items:', this.orderItems);
-    console.log('Total:', this.total);
-    console.log('Payment method:', this.paymentMethod);
-    
     this.isProcessing = true;
-    
-    // Save address if requested
     this.saveAddress();
     
-    const fullAddress = `${this.address.line1}, ${this.address.line2}, ${this.address.city}, ${this.address.state} ${this.address.pincode}`;
-    console.log('Full address:', fullAddress);
+    const addressValue = this.addressForm.value;
+    const fullAddress = `${addressValue.line1}, ${addressValue.line2}, ${addressValue.city}, ${addressValue.state} ${addressValue.pincode}`;
     
-    this.orderService.createOrder(fullAddress, this.address.phone, this.orderItems, this.total, this.paymentMethod.toUpperCase()).subscribe({
+    this.orderService.createOrder(fullAddress, addressValue.phone, this.orderItems, this.total, this.paymentForm.value.paymentMethod.toUpperCase()).subscribe({
       next: (response) => {
-        console.log('Order created successfully:', response);
         this.order = response;
         this.processPayment();
       },
       error: (error) => {
-        console.error('Error creating order:', error);
-        console.error('Error details:', error.error);
-        console.error('Error status:', error.status);
         alert('Error creating order: ' + (error.error?.message || error.message || 'Please try again.'));
         this.isProcessing = false;
       }
     });
   }
 
+  markFormGroupTouched(formGroup: FormGroup) {
+    Object.keys(formGroup.controls).forEach(key => {
+      formGroup.get(key)?.markAsTouched();
+    });
+  }
+
   processPayment() {
     if (!this.order) return;
     
-    if (this.paymentMethod === 'cod') {
+    if (this.paymentForm.value.paymentMethod === 'cod') {
       this.completeOrder(0);
       return;
     }
     
-    // Razorpay integration
+    const addressValue = this.addressForm.value;
     const options = {
       key: 'rzp_test_Rp922yQaqHsoA8',
       amount: this.total * 100,
@@ -218,12 +218,11 @@ export class CheckoutComponent implements OnInit {
       name: 'RevCart',
       description: `Order #${this.order.orderNumber}`,
       handler: (response: any) => {
-        console.log('Payment successful:', response);
         this.completeOrder(response.razorpay_payment_id);
       },
       prefill: {
-        name: this.address.fullName,
-        contact: this.address.phone
+        name: addressValue.fullName,
+        contact: addressValue.phone
       },
       theme: {
         color: '#D6A99D'
@@ -241,10 +240,16 @@ export class CheckoutComponent implements OnInit {
   }
 
   completeOrder(paymentId: number) {
-    console.log('Completing order:', this.order);
     this.cartService.clearCart();
     alert(`Order placed successfully! Order ID: ${this.order.id}`);
     this.router.navigate(['/orders']);
     this.isProcessing = false;
   }
+
+  get fullName() { return this.addressForm.get('fullName'); }
+  get phone() { return this.addressForm.get('phone'); }
+  get line1() { return this.addressForm.get('line1'); }
+  get city() { return this.addressForm.get('city'); }
+  get state() { return this.addressForm.get('state'); }
+  get pincode() { return this.addressForm.get('pincode'); }
 }

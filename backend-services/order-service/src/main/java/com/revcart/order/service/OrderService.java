@@ -3,6 +3,7 @@ package com.revcart.order.service;
 import com.revcart.order.dto.OrderRequest;
 import com.revcart.order.entity.Order;
 import com.revcart.order.entity.OrderItem;
+import com.revcart.order.exception.OrderNotFoundException;
 import com.revcart.order.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -14,7 +15,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class OrderService {
-
+ 
     private final OrderRepository orderRepository;
 
     @Transactional
@@ -47,12 +48,12 @@ public class OrderService {
 
     public Order getOrderById(Long id) {
         return orderRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Order not found"));
+                .orElseThrow(() -> new OrderNotFoundException(id));
     }
 
     public Order getOrderByNumber(String orderNumber) {
         return orderRepository.findByOrderNumber(orderNumber)
-                .orElseThrow(() -> new RuntimeException("Order not found"));
+                .orElseThrow(() -> new OrderNotFoundException(orderNumber));
     }
 
     public Order updateOrderStatus(Long id, String status) {

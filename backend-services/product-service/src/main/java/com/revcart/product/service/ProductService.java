@@ -2,6 +2,7 @@ package com.revcart.product.service;
 
 import com.revcart.product.dto.ProductRequest;
 import com.revcart.product.entity.Product;
+import com.revcart.product.exception.ProductNotFoundException;
 import com.revcart.product.repository.ProductRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,7 +20,7 @@ public class ProductService {
 
     public Product getProductById(Long id) {
         return productRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Product not found"));
+                .orElseThrow(() -> new ProductNotFoundException(id));
     }
 
     public List<Product> getProductsByCategory(String category) {

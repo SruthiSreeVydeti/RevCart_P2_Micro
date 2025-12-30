@@ -3,6 +3,9 @@ package com.revcart.user.service;
 import com.revcart.user.config.JwtUtils;
 import com.revcart.user.dto.*;
 import com.revcart.user.entity.User;
+import com.revcart.user.exception.InvalidCredentialsException;
+import com.revcart.user.exception.UserAlreadyExistsException;
+import com.revcart.user.exception.UserNotFoundException;
 import com.revcart.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -22,7 +25,7 @@ public class AuthService {
 
     public AuthResponse signup(SignupRequest request) {
         if (userRepository.existsByEmail(request.getEmail())) {
-            throw new RuntimeException("Email already exists");
+            throw new UserAlreadyExistsException(request.getEmail());
         }
 
         String otp = String.format("%06d", new Random().nextInt(999999));
@@ -36,7 +39,6 @@ public class AuthService {
         user.setOtp(otp);
         user.setOtpExpiry(LocalDateTime.now().plusMinutes(10));
         user.setVerificationToken(UUID.randomUUID().toString());
-        // Set email as verified for now since email service is not configured
         user.setEmailVerified(true);
         
         user = userRepository.save(user);
@@ -55,10 +57,10 @@ public class AuthService {
 
     public AuthResponse signin(LoginRequest request) {
         User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new RuntimeException("Invalid credentials"));
+                .orElseThrow(() -> new InvalidCredentialsException());
 
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            throw new RuntimeException("Invalid credentials");
+            throw new InvalidCredentialsException();
         }
 
         String token = jwtUtils.generateToken(user.getEmail());
@@ -67,12 +69,12 @@ public class AuthService {
 
     public User getUserByEmail(String email) {
         return userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new UserNotFoundException(email));
     }
     
     public void verifyOtp(String email, String otp) {
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new UserNotFoundException(email));
         
         if (user.getOtp() == null || !user.getOtp().equals(otp)) {
             throw new RuntimeException("Invalid OTP");
@@ -90,7 +92,7 @@ public class AuthService {
     
     public void resendOtp(String email) {
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new UserNotFoundException(email));
         
         String otp = String.format("%06d", new Random().nextInt(999999));
         user.setOtp(otp);
@@ -106,7 +108,7 @@ public class AuthService {
     
     public void sendPasswordResetOtp(String email) {
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new UserNotFoundException(email));
         
         String otp = String.format("%06d", new Random().nextInt(999999));
         user.setOtp(otp);
@@ -122,7 +124,7 @@ public class AuthService {
     
     public boolean verifyPasswordResetOtp(String email, String otp) {
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new UserNotFoundException(email));
         
         if (user.getOtp() == null || !user.getOtp().equals(otp)) {
             return false;
@@ -137,7 +139,7 @@ public class AuthService {
     
     public void resetPassword(String email, String newPassword) {
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new UserNotFoundException(email));
         
         user.setPassword(passwordEncoder.encode(newPassword));
         user.setOtp(null);

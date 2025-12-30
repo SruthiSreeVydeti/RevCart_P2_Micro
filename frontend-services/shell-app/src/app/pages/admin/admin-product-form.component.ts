@@ -1,26 +1,18 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ProductService } from '../../services/product.service';
 
 @Component({
   selector: 'app-admin-product-form',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, ReactiveFormsModule],
   templateUrl: './admin-product-form.component.html',
   styleUrls: ['./admin-product-form.component.scss']
 })
 export class AdminProductFormComponent implements OnInit {
-  product = {
-    name: '',
-    description: '',
-    price: 0,
-    category: '',
-    stockQuantity: 0,
-    image: '',
-    unit: ''
-  };
+  productForm: FormGroup;
   
   categories = ['Vegetables', 'Fruits', 'Dairy', 'Bakery', 'Beverages', 'Snacks', 'Spices', 'Oils'];
   units = ['kg', 'liter', 'piece', 'dozen', 'pack', 'box'];
@@ -31,10 +23,21 @@ export class AdminProductFormComponent implements OnInit {
   messageType = '';
 
   constructor(
+    private fb: FormBuilder,
     private productService: ProductService,
     private route: ActivatedRoute,
     private router: Router
-  ) {}
+  ) {
+    this.productForm = this.fb.group({
+      name: ['', [Validators.required, Validators.minLength(3)]],
+      description: ['', [Validators.required, Validators.minLength(10)]],
+      price: [0, [Validators.required, Validators.min(0.01)]],
+      category: ['', [Validators.required]],
+      stockQuantity: [0, [Validators.required, Validators.min(1)]],
+      image: ['', [Validators.required]],
+      unit: ['', [Validators.required]]
+    });
+  }
 
   ngOnInit() {
     this.route.params.subscribe(params => {
@@ -50,7 +53,7 @@ export class AdminProductFormComponent implements OnInit {
     if (!this.productId) return;
     this.productService.getProductById(this.productId).subscribe({
       next: (product) => {
-        this.product = product;
+        this.productForm.patchValue(product);
       },
       error: (error) => {
         this.showMessage('Error loading product', 'danger');
@@ -59,55 +62,52 @@ export class AdminProductFormComponent implements OnInit {
   }
 
   saveProduct() {
-    if (!this.validateForm()) return;
-    
-    this.isLoading = true;
-    const request = {
-      name: this.product.name,
-      description: this.product.description,
-      price: this.product.price,
-      category: this.product.category,
-      stockQuantity: this.product.stockQuantity,
-      image: this.product.image,
-      unit: this.product.unit
-    };
+    if (this.productForm.valid) {
+      this.isLoading = true;
+      const formValue = this.productForm.value;
 
-    if (this.isEditMode && this.productId) {
-      this.productService.updateProduct(this.productId, request).subscribe({
-        next: (response) => {
-          this.showMessage('Product updated successfully', 'success');
-          setTimeout(() => this.router.navigate(['/admin']), 1500);
-        },
-        error: (error) => {
-          this.showMessage('Error updating product', 'danger');
-          this.isLoading = false;
-        }
-      });
+      if (this.isEditMode && this.productId) {
+        this.productService.updateProduct(this.productId, formValue).subscribe({
+          next: (response) => {
+            this.showMessage('Product updated successfully', 'success');
+            setTimeout(() => this.router.navigate(['/admin']), 1500);
+          },
+          error: (error) => {
+            this.showMessage('Error updating product', 'danger');
+            this.isLoading = false;
+          }
+        });
+      } else {
+        this.productService.createProduct(formValue).subscribe({
+          next: (response) => {
+            this.showMessage('Product created successfully', 'success');
+            setTimeout(() => this.router.navigate(['/admin']), 1500);
+          },
+          error: (error) => {
+            this.showMessage('Error creating product', 'danger');
+            this.isLoading = false;
+          }
+        });
+      }
     } else {
-      this.productService.createProduct(request).subscribe({
-        next: (response) => {
-          this.showMessage('Product created successfully', 'success');
-          setTimeout(() => this.router.navigate(['/admin']), 1500);
-        },
-        error: (error) => {
-          this.showMessage('Error creating product', 'danger');
-          this.isLoading = false;
-        }
-      });
+      this.markFormGroupTouched();
+      this.showMessage('Please fill all required fields correctly', 'warning');
     }
   }
 
-  validateForm(): boolean {
-    if (!this.product.name || !this.product.description || !this.product.category) {
-      this.showMessage('Please fill all required fields', 'warning');
-      return false;
-    }
-    if (this.product.price <= 0 || this.product.stockQuantity <= 0) {
-      this.showMessage('Price and stock must be greater than 0', 'warning');
-      return false;
-    }
-    return true;
+  markFormGroupTouched() {
+    Object.keys(this.productForm.controls).forEach(key => {
+      this.productForm.get(key)?.markAsTouched();
+    });
   }
+
+  get name() { return this.productForm.get('name'); }
+  get description() { return this.productForm.get('description'); }
+  get price() { return this.productForm.get('price'); }
+  get category() { return this.productForm.get('category'); }
+  get stockQuantity() { return this.productForm.get('stockQuantity'); }
+  get image() { return this.productForm.get('image'); }
+  get unit() { return this.productForm.get('unit'); }
 
   showMessage(msg: string, type: string) {
     this.message = msg;

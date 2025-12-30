@@ -1,9 +1,11 @@
 package com.revcart.user.controller;
 
 import com.revcart.user.dto.*;
+import com.revcart.user.entity.User;
 import com.revcart.user.service.AuthService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -14,29 +16,25 @@ public class AuthController {
     private final AuthService authService;
 
     @PostMapping("/signup")
-    public ResponseEntity<?> signup(@RequestBody SignupRequest request) {
-        try {
-            System.out.println("Signup request: " + request);
-            AuthResponse response = authService.signup(request);
-            return ResponseEntity.ok(response);
-        } catch (RuntimeException e) {
-            System.err.println("Signup error: " + e.getMessage());
-            return ResponseEntity.badRequest().body("{\"error\":\"" + e.getMessage() + "\"}");
-        }
+    public ResponseEntity<AuthResponse> signup(@RequestBody SignupRequest request) {
+        System.out.println("Signup request: " + request);
+        AuthResponse response = authService.signup(request);
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/signin")
     public ResponseEntity<AuthResponse> signin(@RequestBody LoginRequest request) {
-        try {
-            System.out.println("Signin attempt: " + request.getEmail());
-            AuthResponse response = authService.signin(request);
-            System.out.println("Signin successful");
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            System.err.println("Signin error: " + e.getMessage());
-            e.printStackTrace();
-            throw e;
-        }
+        System.out.println("Signin attempt: " + request.getEmail());
+        AuthResponse response = authService.signin(request);
+        System.out.println("Signin successful");
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/profile")
+    public ResponseEntity<User> getProfile(Authentication authentication) {
+        String email = authentication.getName();
+        User user = authService.getUserByEmail(email);
+        return ResponseEntity.ok(user);
     }
 
     @GetMapping("/validate")

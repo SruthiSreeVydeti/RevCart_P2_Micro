@@ -1,14 +1,15 @@
 package com.revcart.cart.service;
 
+import com.revcart.cart.client.ProductServiceClient;
 import com.revcart.cart.dto.CartItemRequest;
 import com.revcart.cart.entity.Cart;
 import com.revcart.cart.entity.CartItem;
+import com.revcart.cart.exception.CartNotFoundException;
+import com.revcart.cart.exception.InvalidCartItemException;
 import com.revcart.cart.repository.CartRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate;
-import org.springframework.beans.factory.annotation.Autowired;
 import java.math.BigDecimal;
 import java.util.Map;
 
@@ -17,9 +18,7 @@ import java.util.Map;
 public class CartService {
 
     private final CartRepository cartRepository;
-    
-    @Autowired
-    private RestTemplate restTemplate;
+    private final ProductServiceClient productServiceClient;
 
     public Cart getCartByUserId(Long userId) {
         return cartRepository.findByUserId(userId)
@@ -46,7 +45,7 @@ public class CartService {
                 existingItem.setQuantity(existingItem.getQuantity() + request.getQuantity());
             } else {
                 // Fetch product details from product service
-                Map<String, Object> product = fetchProductDetails(request.getProductId());
+                Map<String, Object> product = productServiceClient.getProduct(request.getProductId());
                 
                 CartItem newItem = new CartItem();
                 newItem.setCart(cart);
@@ -64,25 +63,11 @@ public class CartService {
         } catch (Exception e) {
             System.err.println("Error in addItemToCart: " + e.getMessage());
             e.printStackTrace();
-            throw new RuntimeException("Failed to add item to cart: " + e.getMessage(), e);
+            throw new InvalidCartItemException("Failed to add item to cart: " + e.getMessage());
         }
     }
     
-    private Map<String, Object> fetchProductDetails(Long productId) {
-        try {
-            String productServiceUrl = "http://product-service:8082/api/products/" + productId;
-            System.out.println("Fetching product details from: " + productServiceUrl);
-            Map<String, Object> product = restTemplate.getForObject(productServiceUrl, Map.class);
-            if (product == null) {
-                throw new RuntimeException("Product not found: " + productId);
-            }
-            System.out.println("Product details fetched: " + product.get("name"));
-            return product;
-        } catch (Exception e) {
-            System.err.println("Error fetching product details: " + e.getMessage());
-            throw new RuntimeException("Product not found: " + productId, e);
-        }
-    }
+
 
     @Transactional
     public Cart removeItemFromCart(Long userId, Long productId) {
